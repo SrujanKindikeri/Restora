@@ -33,7 +33,7 @@ cd /opt/restora
 # Fetch secrets from AWS Secrets Manager via EC2 IAM Role
 export AWS_SECRET_ID="restora/production"
 export AWS_REGION="us-east-1"
-./infrastructure/aws/fetch_secrets_manager.sh /opt/restora/.env /opt/restora/.env.aws.example
+./infrastructure/aws/fetch_secrets_manager.sh /opt/restora/.env /opt/restora/.env.example
 
 # Obtain TLS certificate (if terminating TLS on Nginx)
 sudo certbot certonly --standalone -d app.restora.example.com

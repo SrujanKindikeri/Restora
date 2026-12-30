@@ -25,7 +25,16 @@ frontend/.vite/
 .env
 .env.*
 !.env.example
-!.env.*.example
+
+# Keys, Certificates & Database Dumps
+*.pem
+*.key
+*.crt
+*.p12
+*.sql
+*.dump
+*.bak
+backups/
 
 # IDE / OS
 .vscode/

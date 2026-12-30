@@ -7,8 +7,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-restora_db}
       POSTGRES_USER: ${POSTGRES_USER:-restora_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-restora_dev_password}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,26 +15,10 @@ services:
       timeout: 5s
       retries: 5
 
-  mongodb:
-    image: mongo:7
-    container_name: restora-mongodb
-    restart: unless-stopped
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   redis:
     image: redis:7-alpine
     container_name: restora-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -56,7 +38,6 @@ services:
         required: false
     environment:
       POSTGRES_HOST: postgres
-      MONGO_URI: mongodb://mongodb:27017/
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
@@ -66,12 +47,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      mongodb:
-        condition: service_healthy
       redis:
         condition: service_healthy
     command: >
-      sh -c "python manage.py migrate --noinput &&
+      sh -c "python manage.py check_db &&
+             python manage.py migrate --noinput &&
              gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
 
   celery_worker:
@@ -85,14 +65,11 @@ services:
         required: false
     environment:
       POSTGRES_HOST: postgres
-      MONGO_URI: mongodb://mongodb:27017/
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
     depends_on:
       postgres:
-        condition: service_healthy
-      mongodb:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -109,7 +86,6 @@ services:
         required: false
     environment:
       POSTGRES_HOST: postgres
-      MONGO_URI: mongodb://mongodb:27017/
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
@@ -145,5 +121,4 @@ services:
 
 volumes:
   postgres_data:
-  mongo_data:
   redis_data:

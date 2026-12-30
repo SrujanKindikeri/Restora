@@ -1,11 +1,5 @@
-# Production override: removes public DB port bindings and enforces TLS reverse proxy
+# Production override: enforces TLS reverse proxy and disables debug mode
 services:
-  postgres:
-    ports: []
-  mongodb:
-    ports: []
-  redis:
-    ports: []
   backend:
     env_file:
       - .env

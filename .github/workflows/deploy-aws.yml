@@ -27,7 +27,7 @@ jobs:
             git checkout "${{ github.event.inputs.git_ref }}"
             git reset --hard "origin/${{ github.event.inputs.git_ref }}"
 
-            ./infrastructure/aws/fetch_secrets_manager.sh /opt/restora/.env /opt/restora/.env.aws.example
+            ./infrastructure/aws/fetch_secrets_manager.sh /opt/restora/.env /opt/restora/.env.example
 
             if ! docker compose -f docker-compose.cloud.yml up -d --build; then
               echo "Deployment failed; rolling back to ${PREV_COMMIT}..."

@@ -32,7 +32,7 @@ cd /opt/restora
 
 # Fetch secrets from Azure Key Vault via Managed Identity
 export AZURE_KEY_VAULT_NAME="<your-key-vault-name>"
-./infrastructure/azure/fetch_keyvault_secrets.sh /opt/restora/.env /opt/restora/.env.azure.example
+./infrastructure/azure/fetch_keyvault_secrets.sh /opt/restora/.env /opt/restora/.env.example
 
 # Obtain TLS certificate (first-time)
 sudo certbot certonly --standalone -d app.restora.example.com
