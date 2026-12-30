@@ -1,0 +1,175 @@
+/* ==========================================================================
+   Restora Centralized Design Tokens (Apple-Inspired Liquid Glass)
+   Light theme is default; Dark theme is scoped via [data-theme="dark"] / .dark
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Backgrounds */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f1f5f9;
+
+  /* Text */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-inverse: #ffffff;
+
+  /* Accent */
+  --accent-primary: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.09);
+
+  /* Borders */
+  --border-subtle: rgba(15, 23, 42, 0.07);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --border-glass: rgba(255, 255, 255, 0.72);
+
+  /* Semantic Status */
+  --success: #059669;
+  --success-soft: rgba(16, 185, 129, 0.1);
+  --success-border: rgba(16, 185, 129, 0.25);
+
+  --warning: #d97706;
+  --warning-soft: rgba(245, 158, 11, 0.1);
+  --warning-border: rgba(245, 158, 11, 0.25);
+
+  --error: #dc2626;
+  --error-soft: rgba(239, 68, 68, 0.1);
+  --error-border: rgba(239, 68, 68, 0.25);
+
+  --info: #2563eb;
+  --info-soft: rgba(59, 130, 246, 0.1);
+  --info-border: rgba(59, 130, 246, 0.25);
+
+  /* Liquid Glass Surfaces */
+  --glass-primary: rgba(255, 255, 255, 0.82);
+  --glass-secondary: rgba(248, 250, 252, 0.72);
+  --glass-floating: rgba(255, 255, 255, 0.9);
+  --glass-nav: rgba(255, 255, 255, 0.78);
+  --glass-modal: rgba(255, 255, 255, 0.92);
+  --glass-dropdown: rgba(255, 255, 255, 0.94);
+  --glass-sidebar: rgba(255, 255, 255, 0.76);
+  --glass-card: rgba(255, 255, 255, 0.76);
+  --glass-input: rgba(255, 255, 255, 0.88);
+
+  /* Blur Levels */
+  --blur-sm: 8px;
+  --blur-md: 14px;
+  --blur-lg: 20px;
+  --blur-xl: 28px;
+
+  /* Shadows */
+  --shadow-glass-sm: 0 2px 10px rgba(15, 23, 42, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-glass: 0 8px 30px rgba(15, 23, 42, 0.045), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-glass-hover: 0 14px 38px rgba(15, 23, 42, 0.075), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-floating: 0 20px 50px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  /* Radius */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.375rem;
+
+  /* Spacing Scale */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+
+  /* Z-Index */
+  --z-base: 1;
+  --z-sticky: 30;
+  --z-dropdown: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* Motion */
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+  --duration-slow: 280ms;
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --bg-primary: #090d16;
+  --bg-secondary: #0f1624;
+  --bg-elevated: #161f32;
+  --bg-subtle: #1e293b;
+
+  /* Text */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-inverse: #0f172a;
+
+  /* Accent */
+  --accent-primary: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.18);
+
+  /* Borders */
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.25);
+  --border-glass: rgba(255, 255, 255, 0.09);
+
+  /* Semantic Status */
+  --success: #34d399;
+  --success-soft: rgba(16, 185, 129, 0.16);
+  --success-border: rgba(52, 211, 153, 0.3);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --warning-border: rgba(251, 191, 36, 0.3);
+
+  --error: #f87171;
+  --error-soft: rgba(239, 68, 68, 0.16);
+  --error-border: rgba(248, 113, 113, 0.3);
+
+  --info: #60a5fa;
+  --info-soft: rgba(59, 130, 246, 0.16);
+  --info-border: rgba(96, 165, 250, 0.3);
+
+  /* Liquid Glass Surfaces */
+  --glass-primary: rgba(15, 22, 36, 0.8);
+  --glass-secondary: rgba(22, 31, 50, 0.72);
+  --glass-floating: rgba(22, 31, 50, 0.9);
+  --glass-nav: rgba(15, 22, 36, 0.82);
+  --glass-modal: rgba(18, 26, 43, 0.94);
+  --glass-dropdown: rgba(22, 31, 50, 0.96);
+  --glass-sidebar: rgba(15, 22, 36, 0.82);
+  --glass-card: rgba(22, 31, 50, 0.74);
+  --glass-input: rgba(15, 22, 36, 0.85);
+
+  /* Shadows */
+  --shadow-glass-sm: 0 2px 10px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-glass: 0 10px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-glass-hover: 0 16px 42px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --shadow-floating: 0 24px 56px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

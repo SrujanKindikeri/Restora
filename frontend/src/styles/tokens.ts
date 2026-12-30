@@ -1,0 +1,55 @@
+export const designTokens = {
+  brand: {
+    name: "Restora",
+    tagline: "Run Your Restaurant Smarter.",
+  },
+  breakpoints: {
+    sm: "640px",
+    md: "768px",
+    lg: "1024px",
+    xl: "1280px",
+    "2xl": "1536px",
+  },
+  zIndex: {
+    base: 1,
+    sticky: 30,
+    dropdown: 40,
+    modal: 50,
+    toast: 60,
+  },
+  blur: {
+    sm: "8px",
+    md: "14px",
+    lg: "20px",
+    xl: "28px",
+  },
+  durations: {
+    fast: "140ms",
+    base: "200ms",
+    slow: "280ms",
+  },
+  colors: {
+    light: [
+      { name: "Primary Background", token: "--bg-primary", hex: "#FFFFFF" },
+      { name: "Secondary Background", token: "--bg-secondary", hex: "#F8FAFC" },
+      { name: "Primary Text", token: "--text-primary", hex: "#0F172A" },
+      { name: "Secondary Text", token: "--text-secondary", hex: "#475569" },
+      { name: "Muted Text", token: "--text-muted", hex: "#64748B" },
+      { name: "Accent Blue", token: "--accent-primary", hex: "#2563EB" },
+      { name: "Success", token: "--success", hex: "#059669" },
+      { name: "Warning", token: "--warning", hex: "#D97706" },
+      { name: "Error", token: "--error", hex: "#DC2626" },
+    ],
+    dark: [
+      { name: "Primary Background", token: "--bg-primary", hex: "#090D16" },
+      { name: "Secondary Background", token: "--bg-secondary", hex: "#0F1624" },
+      { name: "Primary Text", token: "--text-primary", hex: "#F8FAFC" },
+      { name: "Secondary Text", token: "--text-secondary", hex: "#CBD5E1" },
+      { name: "Muted Text", token: "--text-muted", hex: "#94A3B8" },
+      { name: "Accent Blue", token: "--accent-primary", hex: "#3B82F6" },
+      { name: "Success", token: "--success", hex: "#34D399" },
+      { name: "Warning", token: "--warning", hex: "#FBBF24" },
+      { name: "Error", token: "--error", hex: "#F87171" },
+    ],
+  },
+} as const;

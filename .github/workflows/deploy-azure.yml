@@ -1,0 +1,46 @@
+name: Deploy to Azure VM
+
+on:
+  workflow_dispatch:
+    inputs:
+      git_ref:
+        description: "Git branch or tag to deploy"
+        required: true
+        default: "main"
+
+jobs:
+  deploy-azure:
+    runs-on: ubuntu-latest
+    environment: azure-production
+    steps:
+      - name: Deploy over SSH with rollback on failed healthcheck
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.AZURE_VM_HOST }}
+          username: ${{ secrets.AZURE_VM_USER }}
+          key: ${{ secrets.AZURE_SSH_PRIVATE_KEY }}
+          script: |
+            set -euo pipefail
+            cd /opt/restora
+            PREV_COMMIT="$(git rev-parse HEAD)"
+            git fetch origin "${{ github.event.inputs.git_ref }}"
+            git checkout "${{ github.event.inputs.git_ref }}"
+            git reset --hard "origin/${{ github.event.inputs.git_ref }}"
+
+            ./infrastructure/azure/fetch_keyvault_secrets.sh /opt/restora/.env /opt/restora/.env.azure.example
+
+            if ! docker compose -f docker-compose.cloud.yml up -d --build; then
+              echo "Deployment failed; rolling back to ${PREV_COMMIT}..."
+              git checkout "${PREV_COMMIT}"
+              docker compose -f docker-compose.cloud.yml up -d --build
+              exit 1
+            fi
+
+            sleep 10
+            if ! curl -fsS https://127.0.0.1/api/v1/health/ -k >/dev/null; then
+              echo "Healthcheck failed; rolling back to ${PREV_COMMIT}..."
+              git checkout "${PREV_COMMIT}"
+              docker compose -f docker-compose.cloud.yml up -d --build
+              exit 1
+            fi
+            echo "Azure deployment succeeded and passed /api/v1/health/."

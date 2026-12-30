@@ -1,0 +1,46 @@
+name: Deploy to AWS EC2
+
+on:
+  workflow_dispatch:
+    inputs:
+      git_ref:
+        description: "Git branch or tag to deploy"
+        required: true
+        default: "main"
+
+jobs:
+  deploy-aws:
+    runs-on: ubuntu-latest
+    environment: aws-production
+    steps:
+      - name: Deploy over SSH with rollback on failed healthcheck
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.AWS_EC2_HOST }}
+          username: ${{ secrets.AWS_EC2_USER }}
+          key: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
+          script: |
+            set -euo pipefail
+            cd /opt/restora
+            PREV_COMMIT="$(git rev-parse HEAD)"
+            git fetch origin "${{ github.event.inputs.git_ref }}"
+            git checkout "${{ github.event.inputs.git_ref }}"
+            git reset --hard "origin/${{ github.event.inputs.git_ref }}"
+
+            ./infrastructure/aws/fetch_secrets_manager.sh /opt/restora/.env /opt/restora/.env.aws.example
+
+            if ! docker compose -f docker-compose.cloud.yml up -d --build; then
+              echo "Deployment failed; rolling back to ${PREV_COMMIT}..."
+              git checkout "${PREV_COMMIT}"
+              docker compose -f docker-compose.cloud.yml up -d --build
+              exit 1
+            fi
+
+            sleep 10
+            if ! curl -fsS https://127.0.0.1/api/v1/health/ -k >/dev/null; then
+              echo "Healthcheck failed; rolling back to ${PREV_COMMIT}..."
+              git checkout "${PREV_COMMIT}"
+              docker compose -f docker-compose.cloud.yml up -d --build
+              exit 1
+            fi
+            echo "AWS deployment succeeded and passed /api/v1/health/."
