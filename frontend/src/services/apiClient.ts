@@ -24,11 +24,23 @@ export const tokenStorage = {
 
 let refreshPromise: Promise<string | null> | null = null;
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
+async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: init.signal || controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/auth/refresh/`, {
+        const res = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh/`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -69,7 +81,7 @@ export async function apiRequest<T>(
     headers.set("Authorization", `Bearer ${access}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
     ...options,
     credentials: "include",
     headers,

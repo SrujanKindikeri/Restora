@@ -11,6 +11,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+$pgService = Get-Service -Name "*postgres*" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pgService) {
+    throw "No PostgreSQL Windows service was found. Install PostgreSQL 18 or start your PostgreSQL server."
+}
+if ($pgService.Status -ne "Running") {
+    throw "PostgreSQL service '$($pgService.Name)' is currently '$($pgService.Status)'. Start it with: Start-Service '$($pgService.Name)'"
+}
+Write-Host "Detected running PostgreSQL service: $($pgService.Name)"
+
 if (-not (Test-Path $EnvFile)) {
     throw "Environment file not found: $EnvFile. Copy .env.example to .env first."
 }
@@ -20,7 +29,7 @@ Get-Content $EnvFile | ForEach-Object {
     $line = $_.Trim()
     if ($line -and -not $line.StartsWith("#") -and $line.Contains("=")) {
         $parts = $line.Split("=", 2)
-        $envMap[$parts[0].Trim()] = $parts[1].Trim()
+        $envMap[$parts[0].Trim()] = $parts[1].Trim().Trim('"').Trim("'")
     }
 }
 
@@ -64,6 +73,9 @@ try {
 try {
     $escapedPass = $pgPass.Replace("'", "''")
     $roleExists = & $psql -h $pgHost -p $pgPort -U $PgAdminUser -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$pgUser'"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to authenticate to PostgreSQL as '$PgAdminUser' (exit code $LASTEXITCODE)."
+    }
     if ($roleExists -eq "1") {
         Write-Host "Updating password for existing role '$pgUser' (preserving all data)..."
         & $psql -h $pgHost -p $pgPort -U $PgAdminUser -d postgres -v ON_ERROR_STOP=1 -c "ALTER USER ""$pgUser"" WITH PASSWORD '$escapedPass';" | Out-Null
@@ -71,6 +83,7 @@ try {
         Write-Host "Creating role '$pgUser'..."
         & $psql -h $pgHost -p $pgPort -U $PgAdminUser -d postgres -v ON_ERROR_STOP=1 -c "CREATE USER ""$pgUser"" WITH PASSWORD '$escapedPass';" | Out-Null
     }
+    if ($LASTEXITCODE -ne 0) { throw "Failed creating/updating role '$pgUser'." }
 
     $dbExists = & $psql -h $pgHost -p $pgPort -U $PgAdminUser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$pgDb'"
     if ($dbExists -ne "1") {
@@ -79,8 +92,10 @@ try {
     } else {
         Write-Host "Database '$pgDb' already exists; ensuring ownership and schema privileges..."
     }
+    if ($LASTEXITCODE -ne 0) { throw "Failed creating database '$pgDb'." }
 
     & $psql -h $pgHost -p $pgPort -U $PgAdminUser -d $pgDb -v ON_ERROR_STOP=1 -c "GRANT ALL PRIVILEGES ON DATABASE ""$pgDb"" TO ""$pgUser""; GRANT USAGE, CREATE ON SCHEMA public TO ""$pgUser"";" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Failed granting privileges on '$pgDb'." }
 } finally {
     Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
 }
@@ -89,6 +104,9 @@ try {
 $env:PGPASSWORD = $pgPass
 try {
     & $psql -h $pgHost -p $pgPort -U $pgUser -d $pgDb -tAc "SELECT 1;" | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Verification failed for '$pgUser' on '$pgDb'."
+    }
     Write-Host "PostgreSQL verification succeeded for user '$pgUser' on database '$pgDb'."
 } finally {
     Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue

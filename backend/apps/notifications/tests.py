@@ -201,3 +201,167 @@ class NotificationsPhase17Tests(TestCase):
             out_client.get(f"/api/v1/notifications/history/?organization={self.org.id}").status_code,
             403,
         )
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_HOST="smtp.gmail.com",
+    EMAIL_PORT=587,
+    EMAIL_USE_TLS=True,
+    EMAIL_HOST_USER="restora-test@gmail.com",
+    EMAIL_HOST_PASSWORD="super-secret-app-password",
+    DEFAULT_FROM_EMAIL="Restora <restora-test@gmail.com>",
+    FRONTEND_URL="https://app.restora.example.com",
+    RUNNING_TESTS=True,
+)
+class GmailSmtpEmailIntegrationTests(TestCase):
+    def setUp(self):
+        self.org = Organization.objects.create(
+            name="Gmail Test Org", slug="gmail-test-org", organization_code="GTO", status="active"
+        )
+        self.org_admin = User.objects.create_user(
+            email="orgadmin@gmailtest.com",
+            password="StrongPassword!123",
+            full_name="Org Admin",
+            access_level=User.AccessLevel.ORGANIZATION_ADMIN,
+            organization=self.org,
+            is_active=True,
+        )
+        self.platform_admin = User.objects.create_superuser(
+            email="platform@restora.app",
+            password="StrongPassword!123",
+            full_name="Platform Admin",
+        )
+
+    def test_html_plain_text_branding_and_duplicate_prevention(self):
+        mail.outbox.clear()
+        ev, dup1 = dispatch_notification(
+            event_type="order_confirmation",
+            category="orders",
+            idempotency_key="order-confirm-unique-1",
+            subject="Order #1001 Confirmed",
+            body="Your order <script>alert(1)</script> is confirmed.",
+            organization=self.org,
+            recipient_email="guest@example.com",
+            channels=["email"],
+            context={"organization_name": "Bistro Alpha"},
+        )
+        self.assertFalse(dup1)
+        self.assertEqual(len(mail.outbox), 1)
+        msg = mail.outbox[0]
+        self.assertIn("Restora — Run Your Restaurant Smarter.", msg.body)
+        self.assertEqual(len(msg.alternatives), 1)
+        html_alt = msg.alternatives[0][0]
+        self.assertIn("Restora — Run Your Restaurant Smarter.", html_alt)
+        self.assertNotIn("<script>alert(1)</script>", html_alt)
+
+        # Duplicate idempotency key & Celery task retry guard
+        _, dup2 = dispatch_notification(
+            event_type="order_confirmation",
+            category="orders",
+            idempotency_key="order-confirm-unique-1",
+            subject="Order #1001 Confirmed",
+            body="Duplicate",
+            organization=self.org,
+            recipient_email="guest@example.com",
+            channels=["email"],
+        )
+        self.assertTrue(dup2)
+        from apps.notifications.tasks import deliver_notification_task
+
+        deliv = ev.deliveries.get(channel="email")
+        res = deliver_notification_task(str(deliv.id))
+        self.assertEqual(res["status"], "skipped_already_terminal")
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_smtp_auth_failure_timeout_retry_and_header_injection(self):
+        import smtplib
+        from apps.notifications.services import process_delivery
+
+        # Invalid credentials -> permanent failure (no retries)
+        with patch(
+            "apps.notifications.providers.EmailMultiAlternatives.send",
+            side_effect=smtplib.SMTPAuthenticationError(535, b"Bad credentials"),
+        ):
+            ev, _ = dispatch_notification(
+                event_type="system_alert",
+                category="system",
+                idempotency_key="auth-fail-1",
+                subject="Test",
+                body="Body",
+                recipient_email="user@example.com",
+                channels=["email"],
+            )
+            deliv = ev.deliveries.get(channel="email")
+            self.assertEqual(deliv.status, NotificationDelivery.Status.PERMANENTLY_FAILED)
+
+        # Timeout -> transient retry_scheduled -> recovery on retry
+        with patch(
+            "apps.notifications.providers.EmailMultiAlternatives.send",
+            side_effect=TimeoutError("SMTP timed out"),
+        ):
+            ev2, _ = dispatch_notification(
+                event_type="system_alert",
+                category="system",
+                idempotency_key="timeout-retry-1",
+                subject="Test Timeout",
+                body="Body",
+                recipient_email="user@example.com",
+                channels=["email"],
+            )
+            deliv2 = ev2.deliveries.get(channel="email")
+            self.assertEqual(deliv2.status, NotificationDelivery.Status.RETRY_SCHEDULED)
+
+        process_delivery(deliv2)
+        deliv2.refresh_from_db()
+        self.assertEqual(deliv2.status, NotificationDelivery.Status.SENT)
+
+        # Header injection -> permanent failure
+        ev3, _ = dispatch_notification(
+            event_type="system_alert",
+            category="system",
+            idempotency_key="header-inj-1",
+            subject="Bad\r\nBcc: evil@attacker.com",
+            body="Body",
+            recipient_email="user@example.com",
+            channels=["email"],
+        )
+        self.assertEqual(
+            ev3.deliveries.get(channel="email").status,
+            NotificationDelivery.Status.PERMANENTLY_FAILED,
+        )
+
+    def test_password_reset_dispatches_email_and_admin_endpoints_redact_secrets(self):
+        mail.outbox.clear()
+        anon = APIClient()
+        resp = anon.post(
+            "/api/v1/auth/forgot-password/",
+            {"email": "orgadmin@gmailtest.com"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("token", resp.data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("https://app.restora.example.com/reset-password?token=", mail.outbox[0].body)
+
+        # Unauthorized org admin gets 403 on email admin endpoints
+        org_client = APIClient()
+        org_client.force_authenticate(user=self.org_admin)
+        self.assertEqual(org_client.get("/api/v1/notifications/email/status/").status_code, 403)
+        self.assertEqual(org_client.post("/api/v1/notifications/email/test/").status_code, 403)
+
+        # Platform super admin sees sanitized SMTP status (never password) and can send test email
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=self.platform_admin)
+        status_resp = admin_client.get("/api/v1/notifications/email/status/")
+        self.assertEqual(status_resp.status_code, 200)
+        self.assertTrue(status_resp.data["smtp"]["password_configured"])
+        self.assertNotIn("super-secret-app-password", str(status_resp.data))
+
+        test_resp = admin_client.post(
+            "/api/v1/notifications/email/test/",
+            {"recipient_email": "verify@example.com"},
+            format="json",
+        )
+        self.assertEqual(test_resp.status_code, 200)
+        self.assertEqual(test_resp.data["status"], NotificationDelivery.Status.SENT)

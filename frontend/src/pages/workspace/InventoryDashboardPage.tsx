@@ -73,23 +73,31 @@ export const InventoryDashboardPage: React.FC = () => {
 
       {dashQuery.isLoading ? (
         <LoadingSkeleton rows={4} />
+      ) : dashQuery.isError ? (
+        <GlassCard className="p-8">
+          <EmptyState
+            title="Unable to load inventory dashboard"
+            description={dashQuery.error instanceof Error ? dashQuery.error.message : "Request failed."}
+            action={<Button size="sm" onClick={() => void dashQuery.refetch()}>Retry</Button>}
+          />
+        </GlassCard>
       ) : d ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard label="Inventory Value" value={`₹${d.total_inventory_value}`} icon={<Boxes className="h-4 w-4" />} />
+            <MetricCard label="Inventory Value" value={`₹${d.total_inventory_value ?? "0.00"}`} icon={<Boxes className="h-4 w-4" />} />
             <MetricCard
               label="Low / Out of Stock"
-              value={`${d.low_stock_count} / ${d.out_of_stock_count}`}
+              value={`${d.low_stock_count ?? 0} / ${d.out_of_stock_count ?? 0}`}
               icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
             />
             <MetricCard
               label="Pending POs"
-              value={String(d.pending_purchase_orders)}
+              value={String(d.pending_purchase_orders ?? 0)}
               icon={<ClipboardCheck className="h-4 w-4" />}
             />
             <MetricCard
               label="Wastage Value"
-              value={`₹${d.wastage_value}`}
+              value={`₹${d.wastage_value ?? "0.00"}`}
               icon={<TrendingDown className="h-4 w-4 text-rose-500" />}
             />
           </div>
@@ -98,16 +106,19 @@ export const InventoryDashboardPage: React.FC = () => {
             <GlassCard className="p-5">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">Active Stock & Expiry Alerts</h2>
-                <StatusBadge tone={d.active_alerts.length ? "warning" : "success"} label={`${d.active_alerts.length} Open`} />
+                <StatusBadge
+                  tone={(d.active_alerts ?? []).length ? "warning" : "success"}
+                  label={`${(d.active_alerts ?? []).length} Open`}
+                />
               </div>
-              {d.active_alerts.length === 0 ? (
+              {(d.active_alerts ?? []).length === 0 ? (
                 <EmptyState
                   title="No active inventory alerts"
                   description="All tracked ingredients and batches are within thresholds."
                 />
               ) : (
                 <div className="space-y-2.5">
-                  {d.active_alerts.map((a) => (
+                  {(d.active_alerts ?? []).map((a) => (
                     <div
                       key={a.id}
                       className="flex items-center justify-between gap-3 rounded-xl border border-black/5 bg-white/60 p-3 dark:border-white/10 dark:bg-white/5"

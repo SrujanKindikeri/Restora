@@ -11,6 +11,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import {
   ActivityCard,
   AnalyticsCard,
+  Button,
   EmptyState,
   GlassCard,
   LoadingSkeleton,
@@ -74,12 +75,40 @@ export const WorkspaceOverviewPage: React.FC = () => {
     );
   }
 
-  if (overviewQuery.isLoading || !overviewQuery.data) {
+  if (overviewQuery.isLoading) {
     return <LoadingSkeleton rows={6} />;
   }
 
-  const { kpis, currency, recent_orders, recent_activity } = overviewQuery.data;
-  const fmt = (n: number) => `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+  if (overviewQuery.isError) {
+    return (
+      <GlassCard className="p-8 text-center space-y-3">
+        <PageHeading>Unable to load workspace overview</PageHeading>
+        <SupportingText>
+          {overviewQuery.error instanceof Error
+            ? overviewQuery.error.message
+            : "An unexpected error occurred while loading workspace metrics."}
+        </SupportingText>
+        <div className="pt-2">
+          <Button onClick={() => void overviewQuery.refetch()}>Retry</Button>
+        </div>
+      </GlassCard>
+    );
+  }
+
+  if (!overviewQuery.data) {
+    return (
+      <EmptyState
+        title="No workspace metrics yet"
+        description="Operational metrics will appear once restaurant activity is recorded."
+      />
+    );
+  }
+
+  const kpis = overviewQuery.data.kpis;
+  const currency = overviewQuery.data.currency || "USD";
+  const recent_orders = overviewQuery.data.recent_orders ?? [];
+  const recent_activity = overviewQuery.data.recent_activity ?? [];
+  const fmt = (n: number) => `${currency} ${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
 
   return (
     <div className="space-y-6">
@@ -141,18 +170,24 @@ export const WorkspaceOverviewPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <AnalyticsCard
           title="Sales & Revenue Trend"
-          subtitle="Aggregated by date from PostgreSQL order records"
+          subtitle="Aggregated by date from live order records"
           className="lg:col-span-2"
         >
-          {!salesQuery.data || salesQuery.data.series.length === 0 ? (
+          {salesQuery.isError ? (
+            <EmptyState
+              title="Unable to load sales trend"
+              description="Please try again."
+              action={<Button size="sm" variant="secondary" onClick={() => void salesQuery.refetch()}>Retry</Button>}
+            />
+          ) : (salesQuery.data?.series ?? []).length === 0 ? (
             <EmptyState
               title="No transactions in this period"
               description="Sales trends will appear automatically as orders are recorded."
             />
           ) : (
             <div className="space-y-3">
-              {salesQuery.data.series.map((pt) => {
-                const maxVal = Math.max(...salesQuery.data!.series.map((s) => s.gross_sales), 1);
+              {(salesQuery.data?.series ?? []).map((pt) => {
+                const maxVal = Math.max(...(salesQuery.data?.series ?? []).map((s) => s.gross_sales), 1);
                 const pct = Math.round((pt.gross_sales / maxVal) * 100);
                 return (
                   <div key={pt.date}>
@@ -176,11 +211,13 @@ export const WorkspaceOverviewPage: React.FC = () => {
         </AnalyticsCard>
 
         <AnalyticsCard title="Payment Methods" subtitle="Gross collections by method">
-          {!salesQuery.data || salesQuery.data.payment_breakdown.length === 0 ? (
+          {salesQuery.isError ? (
+            <p className="text-sm text-[var(--text-muted)]">Unable to load payment breakdown.</p>
+          ) : (salesQuery.data?.payment_breakdown ?? []).length === 0 ? (
             <p className="text-sm text-[var(--text-muted)]">No payment records yet.</p>
           ) : (
             <div className="space-y-2.5">
-              {salesQuery.data.payment_breakdown.map((p) => (
+              {(salesQuery.data?.payment_breakdown ?? []).map((p) => (
                 <div
                   key={p.method}
                   className="flex items-center justify-between rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] px-3.5 py-2.5 text-sm"

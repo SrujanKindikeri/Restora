@@ -1,5 +1,7 @@
 # Production override: enforces TLS reverse proxy and disables debug mode
 services:
+  redis:
+    ports: []
   backend:
     env_file:
       - .env

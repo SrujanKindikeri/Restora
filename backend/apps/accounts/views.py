@@ -359,8 +359,23 @@ class PasswordResetRequestView(APIView):
                 resource_id=str(user.id),
                 ip_address=get_client_ip(request),
             )
-            # raw_token is dispatched via email service in production; never returned in API response.
-            _ = raw_token
+            # Dispatch expiring single-use reset link via centralized email service (never returned in API response)
+            reset_url = f"{settings.FRONTEND_URL}/reset-password?token={raw_token}"
+            from apps.notifications.services import dispatch_notification
+
+            dispatch_notification(
+                event_type="password_reset",
+                category="security",
+                idempotency_key=f"password-reset:{user.id}:{token_hash[:16]}",
+                subject="Reset your Restora password",
+                body="Use the button below to reset your Restora password. This link expires in 30 minutes and can only be used once.",
+                organization=user.organization,
+                recipient_user=user,
+                recipient_email=user.email,
+                channels=["email"],
+                context={"action_url": reset_url, "cta_label": "Reset Password"},
+                deliver_sync=getattr(settings, "RUNNING_TESTS", False),
+            )
         return Response(
             {
                 "detail": "If an account with that email exists, password reset instructions have been sent."
@@ -509,7 +524,7 @@ class ResendVerificationView(APIView):
         email = str(request.data.get("email", "")).strip().lower()
         user = User.objects.filter(email=email).first() if email else None
         if user and not user.is_email_verified:
-            _, token_hash = generate_secure_token()
+            raw_token, token_hash = generate_secure_token()
             EmailVerification.objects.create(
                 user=user,
                 token_hash=token_hash,
@@ -520,6 +535,22 @@ class ResendVerificationView(APIView):
                 user=user,
                 ip_address=get_client_ip(request),
                 outcome=SecurityEvent.Outcome.SUCCESS,
+            )
+            verify_url = f"{settings.FRONTEND_URL}/verify-email?token={raw_token}"
+            from apps.notifications.services import dispatch_notification
+
+            dispatch_notification(
+                event_type="email_verification",
+                category="security",
+                idempotency_key=f"email-verify:{user.id}:{token_hash[:16]}",
+                subject="Verify your Restora email address",
+                body="Please verify your email address using the button below. This link expires in 24 hours.",
+                organization=user.organization,
+                recipient_user=user,
+                recipient_email=user.email,
+                channels=["email"],
+                context={"action_url": verify_url, "cta_label": "Verify Email"},
+                deliver_sync=getattr(settings, "RUNNING_TESTS", False),
             )
         return Response(
             {"detail": "If your account requires verification, a new link has been sent."},

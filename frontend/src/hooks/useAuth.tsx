@@ -1,8 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { apiRequest, refreshAccessToken, tokenStorage } from "@/services/apiClient";
 import { AuthUser, LoginResponse } from "@/types/api";
-import { GlassCard, PageHeading, SupportingText } from "@/components/ui";
+import { Button, GlassCard, PageHeading, SupportingText } from "@/components/ui";
 
 export type LoginResult =
   | { mfaRequired: true; mfaToken: string }
@@ -11,6 +11,8 @@ export type LoginResult =
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
+  sessionError: string | null;
+  retrySession: () => Promise<void>;
   login: (email: string, password: string, rememberMe: boolean) => Promise<LoginResult>;
   completeMfa: (mfaToken: string, code: string, isRecovery?: boolean) => Promise<AuthUser>;
   refreshUser: () => Promise<void>;
@@ -22,31 +24,59 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
 
   const refreshUser = async () => {
     const me = await apiRequest<AuthUser>("/auth/me/");
     setUser(me);
   };
 
-  useEffect(() => {
-    const init = async () => {
-      try {
-        const access = await refreshAccessToken();
-        if (!access) {
-          setIsLoading(false);
-          return;
+  const verifySession = useCallback(async () => {
+    setIsLoading(true);
+    setSessionError(null);
+    try {
+      const access = await refreshAccessToken();
+      if (!access) {
+        if (mountedRef.current) {
+          setUser(null);
         }
-        const me = await apiRequest<AuthUser>("/auth/me/");
+        return;
+      }
+      const me = await apiRequest<AuthUser>("/auth/me/");
+      if (mountedRef.current) {
         setUser(me);
-      } catch {
-        tokenStorage.clear();
-        setUser(null);
-      } finally {
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        const status = (err as { status?: number })?.status;
+        if (status === 401 || status === 403) {
+          tokenStorage.clear();
+          setUser(null);
+          setSessionError(null);
+        } else {
+          setUser(null);
+          setSessionError(
+            err instanceof Error
+              ? err.message
+              : "Unable to verify your session. Please try again."
+          );
+        }
+      }
+    } finally {
+      if (mountedRef.current) {
         setIsLoading(false);
       }
-    };
-    init();
+    }
   }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void verifySession();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [verifySession]);
 
   const login = async (
     email: string,
@@ -106,7 +136,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, completeMfa, refreshUser, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isLoading,
+        sessionError,
+        retrySession: verifySession,
+        login,
+        completeMfa,
+        refreshUser,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -127,8 +168,23 @@ const AccessDeniedScreen: React.FC<{ title: string; message: string }> = ({ titl
   </div>
 );
 
+const SessionErrorScreen: React.FC<{
+  message: string;
+  onRetry: () => void;
+}> = ({ message, onRetry }) => (
+  <div className="min-h-screen flex items-center justify-center bg-[var(--bg-secondary)] p-4">
+    <GlassCard className="max-w-md w-full p-8 text-center space-y-4">
+      <PageHeading>Session Verification Failed</PageHeading>
+      <SupportingText>{message}</SupportingText>
+      <div className="flex items-center justify-center gap-3 pt-2">
+        <Button onClick={onRetry}>Retry</Button>
+      </div>
+    </GlassCard>
+  </div>
+);
+
 export const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, sessionError, retrySession } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -139,6 +195,10 @@ export const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children 
         </GlassCard>
       </div>
     );
+  }
+
+  if (sessionError && !user) {
+    return <SessionErrorScreen message={sessionError} onRetry={() => void retrySession()} />;
   }
 
   if (!user) {
@@ -158,7 +218,7 @@ export const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children 
 };
 
 export const RequirePlatformAdmin: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, sessionError, retrySession } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -169,6 +229,10 @@ export const RequirePlatformAdmin: React.FC<{ children: React.ReactNode }> = ({ 
         </GlassCard>
       </div>
     );
+  }
+
+  if (sessionError && !user) {
+    return <SessionErrorScreen message={sessionError} onRetry={() => void retrySession()} />;
   }
 
   if (!user) {

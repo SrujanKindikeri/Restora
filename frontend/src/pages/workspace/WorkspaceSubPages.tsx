@@ -184,7 +184,7 @@ export const WorkspaceRestaurantSettingsPage: React.FC = () => {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["workspace-rest-settings", activeOrg?.id],
     queryFn: () => workspaceApi.getRestaurantSettings(activeOrg?.id),
     enabled: Boolean(activeOrg?.id),
@@ -211,9 +211,21 @@ export const WorkspaceRestaurantSettingsPage: React.FC = () => {
       </div>
       {isLoading ? (
         <LoadingSkeleton rows={3} />
+      ) : isError ? (
+        <GlassCard className="p-6">
+          <EmptyState
+            title="Unable to load restaurant settings"
+            description="Please try again."
+            action={<Button size="sm" onClick={() => void refetch()}>Retry</Button>}
+          />
+        </GlassCard>
+      ) : !Array.isArray(data) || data.length === 0 ? (
+        <GlassCard className="p-6">
+          <EmptyState title="No restaurants found" description="Create a restaurant to configure its settings." />
+        </GlassCard>
       ) : (
         <div className="space-y-4">
-          {data?.map((r) => (
+          {data.map((r) => (
             <GlassCard key={r.id} className="p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="flex-1">
                 <TextInput

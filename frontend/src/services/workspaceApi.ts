@@ -151,4 +151,93 @@ export const workspaceApi = {
 
   getUsersSettings: (organization?: string | null) =>
     apiRequest<OrgMember[]>(`/workspace/settings/users/${buildScopeQuery({ organization })}`),
+
+  getRestaurantProfile: (organization?: string | null, restaurant?: string | null) =>
+    apiRequest<RestaurantProfileResponse>(
+      `/workspace/restaurant-profile/${buildScopeQuery({ organization, restaurant })}`
+    ),
+
+  updateRestaurantProfile: (
+    organization: string,
+    payload: Partial<RestaurantProfile> & { restaurant_id?: string }
+  ) =>
+    apiRequest<RestaurantProfileResponse>(
+      `/workspace/restaurant-profile/${buildScopeQuery({ organization })}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  uploadRestaurantMedia: (
+    organization: string,
+    payload: { kind: "logo" | "cover"; data_url: string; restaurant_id?: string }
+  ) =>
+    apiRequest<{ logo_url?: string; cover_image_url?: string; persisted: boolean; profile?: RestaurantProfile }>(
+      `/workspace/restaurant-profile/media/${buildScopeQuery({ organization })}`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    ),
 };
+
+export interface DayOperatingHours {
+  open: string;
+  close: string;
+  closed: boolean;
+}
+
+export interface RestaurantProfile {
+  id: string;
+  organization_id: string;
+  restaurant_code: string;
+  status: string;
+  name: string;
+  legal_business_name: string;
+  logo_url: string;
+  cover_image_url: string;
+  description: string;
+  cuisine_type: string;
+  restaurant_category: string;
+  business_registration_number: string;
+  primary_contact_person: string;
+  business_email: string;
+  phone_number: string;
+  alternative_phone: string;
+  website: string;
+  address_line_1: string;
+  address_line_2: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+  default_currency: string;
+  timezone: string;
+  date_format: string;
+  operating_hours: Record<string, DayOperatingHours>;
+  weekly_closing_days: string[];
+  gstin: string;
+  tax_registration_details: string;
+  invoice_business_name: string;
+  invoice_address: string;
+  tax_configuration: {
+    tax_label: string;
+    default_rate_percent: number;
+    tax_inclusive: boolean;
+  };
+  social_links: {
+    instagram: string;
+    facebook: string;
+    website: string;
+    other: string;
+  };
+  updated_at: string | null;
+}
+
+export interface RestaurantProfileResponse {
+  setup_required: boolean;
+  can_edit: boolean;
+  organization: { id: string; name: string };
+  profile: RestaurantProfile | null;
+}

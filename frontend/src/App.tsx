@@ -18,6 +18,7 @@ import {
   OrgSettingsPage,
   OrgTeamPage,
 } from "@/pages/organization/OrganizationPages";
+import { AcceptInvitationPage } from "@/pages/auth/AcceptInvitationPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { MfaChallengePage } from "@/pages/auth/MfaChallengePage";
@@ -155,6 +156,7 @@ import {
   WorkspaceAnalyticsPage,
 } from "@/pages/workspace/WorkspaceAnalyticsPages";
 import { WorkspaceOverviewPage } from "@/pages/workspace/WorkspaceOverviewPage";
+import { RestaurantProfilePage } from "@/pages/workspace/RestaurantProfilePage";
 import {
   WorkspaceBranchSettingsPage,
   WorkspaceNotificationsPage,
@@ -184,6 +186,7 @@ export const App: React.FC = () => {
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route path="/verify-email" element={<VerifyEmailPage />} />
+                  <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
                   <Route path="/mfa" element={<MfaChallengePage />} />
                   <Route path="/design-system" element={<DesignSystemPage />} />
 
@@ -252,6 +255,7 @@ export const App: React.FC = () => {
                   }
                 >
                   <Route index element={<WorkspaceOverviewPage />} />
+                  <Route path="restaurant-profile" element={<RestaurantProfilePage />} />
                   <Route path="pos" element={<PosPage />} />
                   <Route path="orders" element={<OrdersPage />} />
                   <Route path="tables" element={<TablesPage />} />

@@ -261,17 +261,26 @@ export const WorkspaceSystemConfigPage: React.FC = () => {
   const { activeOrg } = useTenant();
   const orgId = activeOrg?.id;
   const query = useQuery({ queryKey: ["ent-syscfg", orgId], queryFn: () => enterpriseApi.listSystemConfig(orgId), enabled: Boolean(orgId) });
+  const items = Array.isArray(query.data) ? query.data : [];
 
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold text-[var(--text-primary)]">System Configuration</h1>
       <GlassCard className="p-5 space-y-2">
-        {(query.data || []).map((c: any) => (
-          <div key={c.id} className="flex justify-between rounded-xl border border-black/5 bg-white/60 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
-            <span className="font-mono">{c.key}</span>
-            <StatusBadge label={`v${c.version} (${c.scope})`} />
-          </div>
-        ))}
+        {query.isLoading ? (
+          <p className="text-sm text-[var(--text-muted)]">Loading configuration...</p>
+        ) : query.isError ? (
+          <p className="text-sm text-[var(--error)]">Unable to load system configuration.</p>
+        ) : items.length === 0 ? (
+          <p className="text-sm text-[var(--text-muted)]">No custom system configuration entries yet. Organization defaults are active.</p>
+        ) : (
+          items.map((c: any) => (
+            <div key={c.id} className="flex justify-between rounded-xl border border-black/5 bg-white/60 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
+              <span className="font-mono">{c.key}</span>
+              <StatusBadge label={`v${c.version} (${c.scope})`} />
+            </div>
+          ))
+        )}
       </GlassCard>
     </div>
   );

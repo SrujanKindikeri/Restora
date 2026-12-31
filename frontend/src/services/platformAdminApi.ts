@@ -46,6 +46,142 @@ export const platformAdminApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  provisionOrganization: (payload: {
+    organization: {
+      name: string;
+      contact_email: string;
+      phone?: string;
+      country?: string;
+      timezone?: string;
+      default_currency?: string;
+      status?: "active" | "trial";
+    };
+    restaurant: {
+      name: string;
+      cuisine_type?: string;
+      logo_url?: string;
+      tax_rate_percent?: number;
+      operating_hours?: string;
+    };
+    branches: Array<{
+      name: string;
+      city?: string;
+      country?: string;
+      timezone?: string;
+      phone?: string;
+      manager_name?: string;
+      operating_hours?: string;
+    }>;
+    subscription: {
+      plan_code?: string;
+      status?: "active" | "trial";
+      duration_days?: number;
+      max_branches?: number;
+      max_users?: number;
+      features?: string[];
+    };
+    owner: {
+      email: string;
+      full_name: string;
+      send_email?: boolean;
+    };
+  }) =>
+    apiRequest<{
+      organization: OrganizationItem;
+      email_status?: string;
+      invitation: { id: string; email: string; status: string };
+    }>("/platform-admin/organizations/provision/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateOrganization: (id: string, payload: Partial<OrganizationItem>) =>
+    apiRequest<OrganizationItem>(`/platform-admin/organizations/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  archiveOrganization: (id: string) =>
+    apiRequest<OrganizationItem>(`/platform-admin/organizations/${id}/archive/`, {
+      method: "POST",
+    }),
+  updateOrganizationSubscription: (
+    id: string,
+    payload: {
+      plan_code: string;
+      status: "active" | "trial" | "suspended" | "expired";
+      max_branches: number;
+      max_users: number;
+      duration_days?: number;
+    }
+  ) =>
+    apiRequest(`/platform-admin/organizations/${id}/subscription/`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createOrganizationBranch: (
+    id: string,
+    payload: { restaurant: string; name: string; city?: string; manager_name?: string; operating_hours?: string }
+  ) =>
+    apiRequest(`/platform-admin/organizations/${id}/branches/`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createOrganizationRestaurant: (
+    orgId: string,
+    payload: {
+      idempotency_key: string;
+      name: string;
+      logo_url?: string;
+      cuisine_type?: string;
+      business_type?: string;
+      description?: string;
+      contact_email?: string;
+      phone?: string;
+      address?: string;
+      currency?: string;
+      timezone?: string;
+      tax_rate_percent?: number;
+      tax_inclusive?: boolean;
+      operating_hours?: string;
+      initial_branch?: {
+        name: string;
+        city?: string;
+        phone?: string;
+        manager_name?: string;
+        operating_hours?: string;
+      };
+    }
+  ) =>
+    apiRequest<RestaurantItem>(`/platform-admin/organizations/${orgId}/restaurants/`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getRestaurantDetail: (restId: string) =>
+    apiRequest<RestaurantItem & { branches: BranchItem[] }>(`/platform-admin/restaurants/${restId}/`),
+  updateRestaurant: (restId: string, payload: Record<string, unknown>) =>
+    apiRequest<RestaurantItem>(`/platform-admin/restaurants/${restId}/`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  activateRestaurant: (restId: string) =>
+    apiRequest<RestaurantItem>(`/platform-admin/restaurants/${restId}/activate/`, {
+      method: "POST",
+    }),
+  suspendRestaurant: (restId: string) =>
+    apiRequest<RestaurantItem>(`/platform-admin/restaurants/${restId}/suspend/`, {
+      method: "POST",
+    }),
+  inviteOrganizationMember: (
+    id: string,
+    payload: { email: string; full_name: string; is_owner?: boolean }
+  ) =>
+    apiRequest(`/platform-admin/organizations/${id}/invitations/`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  revokeInvitation: (invitationId: string) =>
+    apiRequest(`/platform-admin/invitations/${invitationId}/revoke/`, {
+      method: "POST",
+    }),
   activateOrganization: (id: string) =>
     apiRequest<OrganizationItem>(`/platform-admin/organizations/${id}/activate/`, {
       method: "POST",

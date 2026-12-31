@@ -69,7 +69,13 @@ export const CustomersListPage: React.FC = () => {
       <GlassCard className="p-5">
         {query.isLoading ? (
           <LoadingSkeleton rows={4} />
-        ) : (query.data || []).length === 0 ? (
+        ) : query.isError ? (
+          <EmptyState
+            title="Unable to load customers"
+            description={query.error instanceof Error ? query.error.message : "Failed to load customers."}
+            action={<Button size="sm" onClick={() => void query.refetch()}>Retry</Button>}
+          />
+        ) : !Array.isArray(query.data) || query.data.length === 0 ? (
           <EmptyState title="No customers yet" description="Register a customer or collect customer details on POS orders." />
         ) : (
           <div className="overflow-x-auto">
@@ -197,11 +203,11 @@ export const CustomerDetail360Page: React.FC = () => {
 
             <GlassCard className="p-5">
               <h2 className="mb-3 text-base font-semibold">Recent Orders</h2>
-              {d.orders.length === 0 ? (
+              {(d.orders ?? []).length === 0 ? (
                 <EmptyState title="No orders yet" description="Orders linked to this customer will appear here." />
               ) : (
                 <div className="space-y-2">
-                  {d.orders.slice(0, 8).map((o: any) => (
+                  {(d.orders ?? []).slice(0, 8).map((o: any) => (
                     <div key={o.id} className="flex items-center justify-between rounded-xl border border-black/5 bg-white/60 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
                       <div>
                         <span className="font-mono font-medium">{o.order_number}</span>

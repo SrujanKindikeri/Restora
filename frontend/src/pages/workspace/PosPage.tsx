@@ -87,15 +87,14 @@ export const PosPage: React.FC = () => {
 
   const openItemSelector = (item: PosMenuItem) => {
     if (!item.is_available) return;
-    if (
-      item.variants.length === 0 &&
-      item.customization_groups.length === 0 &&
-      item.addons.length === 0
-    ) {
+    const variants = item.variants ?? [];
+    const customGroups = item.customization_groups ?? [];
+    const addons = item.addons ?? [];
+    if (variants.length === 0 && customGroups.length === 0 && addons.length === 0) {
       addToCart(item, "", "", [], [], Number(item.base_price), "");
       return;
     }
-    const defVar = item.variants.find((v) => v.is_default) || item.variants[0];
+    const defVar = variants.find((v) => v.is_default) || variants[0];
     setSelVariant(defVar ? defVar.id : "");
     setSelOptions([]);
     setSelAddons([]);
@@ -270,6 +269,14 @@ export const PosPage: React.FC = () => {
 
           {menuQuery.isLoading ? (
             <LoadingSkeleton rows={4} />
+          ) : menuQuery.isError ? (
+            <GlassCard className="p-8">
+              <EmptyState
+                title="Unable to load POS menu"
+                description={menuQuery.error instanceof Error ? menuQuery.error.message : "Failed to load menu."}
+                action={<Button size="sm" onClick={() => void menuQuery.refetch()}>Retry</Button>}
+              />
+            </GlassCard>
           ) : filteredItems.length === 0 ? (
             <GlassCard className="p-8">
               <EmptyState

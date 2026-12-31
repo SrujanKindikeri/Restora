@@ -81,7 +81,7 @@ export interface OrganizationItem {
   id: string;
   name: string;
   slug: string;
-  status: "active" | "trial" | "suspended";
+  status: "active" | "trial" | "suspended" | "archived";
   contact_email: string;
   phone: string;
   country: string;

@@ -10,6 +10,7 @@ import {
   Store,
   Users,
 } from "lucide-react";
+import { Button } from "@/components/ui";
 import {
   GlassCard,
   LoadingSkeleton,
@@ -19,10 +20,11 @@ import {
 import { platformAdminApi } from "@/services/platformAdminApi";
 
 export const OverviewPage: React.FC = () => {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["platform-overview"],
     queryFn: platformAdminApi.getOverview,
     refetchInterval: 30000,
+    retry: 1,
   });
 
   if (isLoading) {
@@ -36,14 +38,26 @@ export const OverviewPage: React.FC = () => {
 
   if (isError || !data) {
     return (
-      <GlassCard className="p-6 text-sm text-rose-700">
-        Unable to load platform overview metrics. Please verify backend connectivity.
+      <GlassCard className="p-6 space-y-3">
+        <p className="text-sm text-rose-700">
+          {error instanceof Error
+            ? error.message
+            : "Unable to load platform overview metrics. Please verify backend connectivity."}
+        </p>
+        <Button size="sm" onClick={() => void refetch()}>
+          Retry
+        </Button>
       </GlassCard>
     );
   }
 
-  const { metrics, system_health, recent_activity, recent_security_events, org_status_breakdown } =
-    data;
+  const {
+    metrics,
+    system_health,
+    recent_activity = [],
+    recent_security_events = [],
+    org_status_breakdown = [],
+  } = data;
 
   const kpis = [
     { label: "Total Organizations", value: metrics.total_organizations, icon: Building2 },
@@ -55,18 +69,17 @@ export const OverviewPage: React.FC = () => {
     { label: "Suspended Orgs", value: metrics.suspended_organizations, icon: ShieldAlert },
     {
       label: "Monthly Recurring Rev",
-      value: `$${metrics.monthly_recurring_revenue.toLocaleString()}`,
+      value: `$${Number(metrics.monthly_recurring_revenue || 0).toLocaleString()}`,
       icon: DollarSign,
     },
   ];
 
   const services = [
-    { name: "Platform API", health: system_health.api },
-    { name: "PostgreSQL", health: system_health.postgresql },
-    { name: "MongoDB", health: system_health.mongodb },
-    { name: "Redis Cache", health: system_health.redis },
-    { name: "Celery Workers", health: system_health.celery },
-  ];
+    { name: "Platform API", health: system_health?.api },
+    { name: "MongoDB Atlas", health: system_health?.mongodb },
+    { name: "Redis Queue", health: system_health?.redis },
+    { name: "Background Workers", health: system_health?.celery },
+  ].filter((svc): svc is { name: string; health: NonNullable<typeof svc.health> } => Boolean(svc.health));
 
   return (
     <div className="space-y-6">

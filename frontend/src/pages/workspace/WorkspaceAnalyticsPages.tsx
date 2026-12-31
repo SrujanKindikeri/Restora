@@ -1,7 +1,7 @@
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NavLink } from "react-router-dom";
-import { Button, GlassCard, LoadingSkeleton, MetricCard, StatusBadge, useToast } from "@/components/ui";
+import { Button, EmptyState, GlassCard, LoadingSkeleton, MetricCard, StatusBadge, useToast } from "@/components/ui";
 import { useTenant } from "@/hooks/useTenant";
 import { analyticsApi } from "@/services/analyticsApi";
 
@@ -80,6 +80,25 @@ export const WorkspaceAnalyticsPage: React.FC<{ section: string }> = ({ section 
 
       {ovQuery.isLoading || menuQuery.isLoading || branchesQuery.isLoading ? (
         <LoadingSkeleton rows={4} />
+      ) : ovQuery.isError || menuQuery.isError || branchesQuery.isError ? (
+        <GlassCard className="p-6">
+          <EmptyState
+            title="Unable to load analytics"
+            description="Could not fetch analytics metrics from the server."
+            action={
+              <Button
+                size="sm"
+                onClick={() => {
+                  void ovQuery.refetch();
+                  void menuQuery.refetch();
+                  void branchesQuery.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            }
+          />
+        </GlassCard>
       ) : section === "menu" && menuQuery.data ? (
         <GlassCard className="p-5 space-y-2.5">
           <h2 className="text-base font-semibold">Menu Product Performance</h2>
@@ -95,12 +114,16 @@ export const WorkspaceAnalyticsPage: React.FC<{ section: string }> = ({ section 
       ) : section === "branches" && branchesQuery.data ? (
         <GlassCard className="p-5 space-y-2.5">
           <h2 className="text-base font-semibold">Branch Comparison</h2>
-          {branchesQuery.data.map((b: any) => (
-            <div key={b.branch_id} className="flex justify-between rounded-xl border border-black/5 bg-white/60 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
-              <span className="font-medium">{b.branch_name}</span>
-              <span className="font-mono">Net Sales ₹{b.net_sales} · Net Profit ₹{b.net_profit}</span>
-            </div>
-          ))}
+          {(Array.isArray(branchesQuery.data) ? branchesQuery.data : []).length === 0 ? (
+            <EmptyState title="No branches found" description="Create a branch to compare branch performance." />
+          ) : (
+            (Array.isArray(branchesQuery.data) ? branchesQuery.data : []).map((b: any) => (
+              <div key={b.branch_id} className="flex justify-between rounded-xl border border-black/5 bg-white/60 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
+                <span className="font-medium">{b.branch_name}</span>
+                <span className="font-mono">Net Sales ₹{b.net_sales} · Net Profit ₹{b.net_profit}</span>
+              </div>
+            ))
+          )}
         </GlassCard>
       ) : ov ? (
         <div className="space-y-5">

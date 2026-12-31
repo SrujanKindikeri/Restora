@@ -132,7 +132,15 @@ export const ReservationsPage: React.FC<{ calendarView?: boolean }> = ({
       <GlassCard className="overflow-hidden">
         {resvQuery.isLoading ? (
           <div className="p-6"><LoadingSkeleton rows={4} /></div>
-        ) : !resvQuery.data || resvQuery.data.length === 0 ? (
+        ) : resvQuery.isError ? (
+          <div className="p-6">
+            <EmptyState
+              title="Unable to load reservations"
+              description={resvQuery.error instanceof Error ? resvQuery.error.message : "Failed to load reservations."}
+              action={<Button size="sm" onClick={() => void resvQuery.refetch()}>Retry</Button>}
+            />
+          </div>
+        ) : !Array.isArray(resvQuery.data) || resvQuery.data.length === 0 ? (
           <EmptyState title="No reservations" description="Create a reservation to manage bookings." />
         ) : (
           <div className="divide-y divide-[var(--border-subtle)]">
@@ -147,7 +155,7 @@ export const ReservationsPage: React.FC<{ calendarView?: boolean }> = ({
                   </div>
                   <p className="text-xs text-[var(--text-muted)] mt-1">
                     {new Date(r.start_at).toLocaleString()} · {r.party_size} guests · Tables:{" "}
-                    {r.table_numbers.join(", ") || "Unassigned"}
+                    {(r.table_numbers ?? []).join(", ") || "Unassigned"}
                   </p>
                 </div>
 

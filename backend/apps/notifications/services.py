@@ -82,6 +82,14 @@ def _resolve_template(
 
 
 def process_delivery(delivery: NotificationDelivery) -> NotificationDelivery:
+    if delivery.status in (
+        NotificationDelivery.Status.SENT,
+        NotificationDelivery.Status.DELIVERED,
+        NotificationDelivery.Status.READ,
+        NotificationDelivery.Status.PERMANENTLY_FAILED,
+    ):
+        return delivery
+
     delivery.status = NotificationDelivery.Status.PROCESSING
     delivery.save(update_fields=["status"])
     attempt_no = delivery.retry_count + 1
@@ -198,6 +206,19 @@ def dispatch_notification(
         )
         if deliver_sync:
             process_delivery(delivery)
+        else:
+            def _enqueue(did: str = str(delivery.id)):
+                try:
+                    from .tasks import deliver_notification_task
+
+                    deliver_notification_task.delay(did)
+                except Exception:
+                    NotificationDelivery.objects.filter(id=did, status=NotificationDelivery.Status.PENDING).update(
+                        status=NotificationDelivery.Status.RETRY_SCHEDULED,
+                        next_retry_at=timezone.now(),
+                    )
+
+            transaction.on_commit(_enqueue)
 
     emit_outbox_event(
         event_type="notifications.dispatched",

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NavItemConfig, SidebarNav } from "@/components/navigation/SidebarNav";
 import { TopNav } from "@/components/navigation/TopNav";
 import { useAuth } from "@/hooks/useAuth";
@@ -149,7 +150,9 @@ export const OrganizationLayout: React.FC = () => {
         )}
 
         <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

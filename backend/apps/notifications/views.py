@@ -194,3 +194,110 @@ class NotificationAnalyticsView(APIView):
                 ],
             }
         )
+
+
+class EmailAdminStatusView(APIView):
+    """Sanitized SMTP configuration status and email delivery statistics (never exposes secrets)."""
+
+    permission_classes = [IsAuthenticated, HasPlatformPermission("platform.notifications.manage")]
+
+    def get(self, request):
+        from django.conf import settings as dj_settings
+
+        email_qs = NotificationDelivery.objects.filter(channel="email")
+        return Response(
+            {
+                "smtp": {
+                    "backend": dj_settings.EMAIL_BACKEND,
+                    "host": dj_settings.EMAIL_HOST,
+                    "port": dj_settings.EMAIL_PORT,
+                    "use_tls": dj_settings.EMAIL_USE_TLS,
+                    "use_ssl": getattr(dj_settings, "EMAIL_USE_SSL", False),
+                    "timeout": getattr(dj_settings, "EMAIL_TIMEOUT", 20),
+                    "default_from_email": dj_settings.DEFAULT_FROM_EMAIL,
+                    "username_configured": bool(dj_settings.EMAIL_HOST_USER),
+                    "password_configured": bool(dj_settings.EMAIL_HOST_PASSWORD),
+                },
+                "stats": {
+                    "total": email_qs.count(),
+                    "sent_to_provider": email_qs.filter(status=NotificationDelivery.Status.SENT).count(),
+                    "retry_scheduled": email_qs.filter(
+                        status=NotificationDelivery.Status.RETRY_SCHEDULED
+                    ).count(),
+                    "permanently_failed": email_qs.filter(
+                        status=NotificationDelivery.Status.PERMANENTLY_FAILED
+                    ).count(),
+                },
+            }
+        )
+
+
+class EmailAdminTestSendView(APIView):
+    permission_classes = [IsAuthenticated, HasPlatformPermission("platform.notifications.manage")]
+
+    def post(self, request):
+        recipient = str(request.data.get("recipient_email") or request.user.email).strip()
+        if not recipient or "@" not in recipient:
+            raise ValidationError("A valid recipient_email is required.")
+        ev, _ = dispatch_notification(
+            event_type="system_test_email",
+            category="system",
+            idempotency_key=f"admin-email-test:{request.user.id}:{uuid.uuid4().hex[:10]}",
+            subject="Restora Gmail SMTP Verification",
+            body="This is a verification email from the Restora Platform Admin Email Center.",
+            recipient_user=request.user,
+            recipient_email=recipient,
+            channels=["email"],
+            context={"heading": "SMTP Configuration Verified"},
+            deliver_sync=True,
+        )
+        delivery = ev.deliveries.filter(channel="email").first()
+        return Response(
+            {
+                "event_id": str(ev.id),
+                "delivery_id": str(delivery.id) if delivery else None,
+                "status": delivery.status if delivery else "skipped",
+                "detail": "Message accepted by SMTP provider."
+                if delivery and delivery.status == NotificationDelivery.Status.SENT
+                else (delivery.error_message if delivery else "Email skipped"),
+            },
+            status=status.HTTP_200_OK
+            if delivery and delivery.status == NotificationDelivery.Status.SENT
+            else status.HTTP_502_BAD_GATEWAY,
+        )
+
+
+class EmailAdminFailedListView(APIView):
+    permission_classes = [IsAuthenticated, HasPlatformPermission("platform.notifications.manage")]
+
+    def get(self, request):
+        qs = (
+            NotificationDelivery.objects.filter(
+                channel="email",
+                status__in=[
+                    NotificationDelivery.Status.RETRY_SCHEDULED,
+                    NotificationDelivery.Status.PERMANENTLY_FAILED,
+                    NotificationDelivery.Status.FAILED,
+                ],
+            )
+            .select_related("event")
+            .prefetch_related("attempts")[:100]
+        )
+        return Response(NotificationDeliverySerializer(qs, many=True).data)
+
+
+class EmailAdminRetryView(APIView):
+    permission_classes = [IsAuthenticated, HasPlatformPermission("platform.notifications.manage")]
+
+    def post(self, request, delivery_id):
+        from .services import process_delivery
+
+        delivery = NotificationDelivery.objects.filter(id=delivery_id, channel="email").first()
+        if not delivery:
+            raise ValidationError("Email delivery not found.")
+        if delivery.status == NotificationDelivery.Status.PERMANENTLY_FAILED:
+            delivery.status = NotificationDelivery.Status.RETRY_SCHEDULED
+            delivery.retry_count = max(0, delivery.max_retries - 1)
+            delivery.save(update_fields=["status", "retry_count"])
+        updated = process_delivery(delivery)
+        return Response(NotificationDeliverySerializer(updated).data)

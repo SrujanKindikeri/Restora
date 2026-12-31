@@ -33,14 +33,23 @@ const NoOrgNotice: React.FC = () => (
 
 export const OrgDashboardPage: React.FC = () => {
   const { activeOrg } = useTenant();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["org-dashboard", activeOrg?.id],
     queryFn: () => organizationApi.getDashboard(activeOrg!.id),
     enabled: Boolean(activeOrg?.id),
   });
 
   if (!activeOrg) return <NoOrgNotice />;
-  if (isLoading || !data) return <LoadingSkeleton rows={4} />;
+  if (isLoading) return <LoadingSkeleton rows={4} />;
+  if (isError || !data) {
+    return (
+      <GlassCard className="p-8 text-center space-y-3">
+        <PageHeading>Unable to load organization dashboard</PageHeading>
+        <SupportingText>Could not load metrics for {activeOrg.name}.</SupportingText>
+        <Button size="sm" onClick={() => void refetch()}>Retry</Button>
+      </GlassCard>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -453,7 +462,7 @@ export const OrgRolesPage: React.FC = () => {
 
 export const OrgActivityPage: React.FC = () => {
   const { activeOrg } = useTenant();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["org-activity", activeOrg?.id],
     queryFn: () => organizationApi.listActivity(activeOrg!.id),
     enabled: Boolean(activeOrg?.id),
@@ -470,10 +479,16 @@ export const OrgActivityPage: React.FC = () => {
       <GlassCard className="p-5">
         {isLoading ? (
           <LoadingSkeleton rows={4} />
+        ) : isError ? (
+          <EmptyState
+            title="Unable to load activity history"
+            description="Could not retrieve audit events for this organization."
+            action={<Button size="sm" onClick={() => void refetch()}>Retry</Button>}
+          />
         ) : (
           <ActivityCard
             title="Events"
-            items={(data || []).map((a) => ({
+            items={(Array.isArray(data) ? data : []).map((a) => ({
               id: a.id,
               title: a.description || a.event_type,
               subtitle: `${a.actor_email || "System"} · ${new Date(a.timestamp).toLocaleString()}`,

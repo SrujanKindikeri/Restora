@@ -24,32 +24,68 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import { NavItemConfig, SidebarNav } from "@/components/navigation/SidebarNav";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { NavItemConfig, NavSectionConfig, SidebarNav } from "@/components/navigation/SidebarNav";
 import { TopNav } from "@/components/navigation/TopNav";
 import { useAuth } from "@/hooks/useAuth";
 
-const PLATFORM_NAV_ITEMS: NavItemConfig[] = [
-  { to: "/platform-admin", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/platform-admin/organizations", label: "Organizations", icon: Building2 },
-  { to: "/platform-admin/restaurants", label: "Restaurants", icon: Store },
-  { to: "/platform-admin/branches", label: "Branches", icon: GitBranch },
-  { to: "/platform-admin/users", label: "Users", icon: Users },
-  { to: "/platform-admin/administrators", label: "Administrators", icon: UserCheck },
-  { to: "/platform-admin/roles", label: "Roles & Permissions", icon: KeyRound },
-  { to: "/platform-admin/subscriptions", label: "Subscriptions", icon: CreditCard },
-  { to: "/platform-admin/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/platform-admin/monitoring", label: "Platform Monitoring", icon: Activity },
-  { to: "/platform-admin/jobs", label: "Background Jobs", icon: Cpu },
-  { to: "/platform-admin/security", label: "Security Center", icon: ShieldAlert },
-  { to: "/platform-admin/audit-logs", label: "Audit Logs", icon: FileText },
-  { to: "/platform-admin/login-activity", label: "Login Activity", icon: Lock },
-  { to: "/platform-admin/feature-flags", label: "Feature Flags", icon: Sliders },
-  { to: "/platform-admin/announcements", label: "Announcements", icon: Megaphone },
-  { to: "/platform-admin/configuration", label: "Global Configuration", icon: Wrench },
-  { to: "/platform-admin/maintenance", label: "Maintenance Mode", icon: ShieldCheck },
-  { to: "/platform-admin/notifications", label: "Platform Notifications", icon: Bell },
-  { to: "/platform-admin/settings", label: "Settings", icon: Settings },
+const PLATFORM_NAV_SECTIONS: NavSectionConfig[] = [
+  {
+    title: "OVERVIEW",
+    items: [{ to: "/platform-admin", label: "Overview", icon: LayoutDashboard, end: true }],
+  },
+  {
+    title: "PLATFORM MANAGEMENT",
+    items: [
+      { to: "/platform-admin/organizations", label: "Organizations", icon: Building2 },
+      { to: "/platform-admin/restaurants", label: "Restaurants", icon: Store },
+      { to: "/platform-admin/branches", label: "Branches", icon: GitBranch },
+    ],
+  },
+  {
+    title: "IDENTITY & ACCESS",
+    items: [
+      { to: "/platform-admin/users", label: "Users", icon: Users },
+      { to: "/platform-admin/administrators", label: "Administrators", icon: UserCheck },
+      { to: "/platform-admin/roles", label: "Roles & Permissions", icon: KeyRound },
+    ],
+  },
+  {
+    title: "BUSINESS & GROWTH",
+    items: [
+      { to: "/platform-admin/subscriptions", label: "Subscriptions", icon: CreditCard },
+      { to: "/platform-admin/analytics", label: "Analytics", icon: BarChart3 },
+    ],
+  },
+  {
+    title: "OPERATIONS",
+    items: [
+      { to: "/platform-admin/monitoring", label: "Platform Monitoring", icon: Activity },
+      { to: "/platform-admin/jobs", label: "Background Jobs", icon: Cpu },
+    ],
+  },
+  {
+    title: "SECURITY & COMPLIANCE",
+    items: [
+      { to: "/platform-admin/security", label: "Security Center", icon: ShieldAlert },
+      { to: "/platform-admin/audit-logs", label: "Audit Logs", icon: FileText },
+      { to: "/platform-admin/login-activity", label: "Login Activity", icon: Lock },
+    ],
+  },
+  {
+    title: "PLATFORM CONTROLS",
+    items: [
+      { to: "/platform-admin/feature-flags", label: "Feature Flags", icon: Sliders },
+      { to: "/platform-admin/announcements", label: "Announcements", icon: Megaphone },
+      { to: "/platform-admin/configuration", label: "Global Configuration", icon: Wrench },
+      { to: "/platform-admin/maintenance", label: "Maintenance Mode", icon: ShieldCheck },
+      { to: "/platform-admin/notifications", label: "Platform Notifications", icon: Bell },
+      { to: "/platform-admin/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
+
+const PLATFORM_NAV_ITEMS: NavItemConfig[] = PLATFORM_NAV_SECTIONS.flatMap((s) => s.items);
 
 export const PlatformAdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -72,6 +108,7 @@ export const PlatformAdminLayout: React.FC = () => {
     <div className="min-h-screen bg-[var(--bg-secondary)] flex">
       <SidebarNav
         items={PLATFORM_NAV_ITEMS}
+        sections={PLATFORM_NAV_SECTIONS}
         workspaceLabel="Platform Command Center"
         userFullName={user?.full_name}
         userEmail={user?.email}
@@ -116,7 +153,9 @@ export const PlatformAdminLayout: React.FC = () => {
         />
 
         <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
+          <ErrorBoundary fallbackTitle="Platform Admin page error">
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>
